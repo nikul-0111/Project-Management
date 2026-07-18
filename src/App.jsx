@@ -20,7 +20,7 @@ import useAuth from './hooks/useAuth';
 import useProjects from './hooks/useProjects';
 import useBoards from './hooks/useBoards';
 import useTasks from './hooks/useTasks';
-import { useDragAndDrop } from './hooks/useDragAndDrop'; // 🔴 FIX 1: Named import added here
+import { useDragAndDrop } from './hooks/useDragAndDrop';
 import useUsers from './hooks/useUsers';
 import usePersistedState from './hooks/usePersistedState';
 import useModal from './hooks/useModal';
@@ -43,7 +43,6 @@ function BoardColumn({
   openNewTaskModal,
   openEditTaskModal
 }) {
-  // Local hook to manage column hover styling during drag-and-drop operations
   const [isOver, setIsOver] = useState(false);
 
   const columnTasks = allTasks.filter(t => t.boardId === board.id);
@@ -64,7 +63,6 @@ function BoardColumn({
         flexDirection: 'column', 
         maxHeight: '100%', 
         padding: '16px', 
-        // Dynamic background styling based on layout drag state
         background: isOver ? 'rgba(99, 102, 241, 0.15)' : 'rgba(20,20,30,0.45)',
         border: isOver ? '1px dashed var(--primary)' : '1px solid transparent',
         transition: 'all 0.2s ease'
@@ -77,7 +75,6 @@ function BoardColumn({
         handleDrop(e, board.id);
       }}
     >
-      
       {/* Column Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <span style={{ fontWeight: 600, fontSize: '15px' }}>{board.title}</span>
@@ -164,10 +161,10 @@ function App() {
   // Input states
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [roleInput, setRoleInput] = useState('User'); 
   const [newProjectName, setNewProjectName] = useState('');
   const [newBoardName, setNewBoardName] = useState('');
   const [inviteName, setInviteName] = useState('');
-  const [inviteEmail, setInviteEmail] = useState('');
   
   // Task modal inputs
   const [taskTitle, setTaskTitle] = useState('');
@@ -202,7 +199,6 @@ function App() {
 
   // Drag and drop event handlers
   const { handleDragStart, handleDragOver, handleDrop } = useDragAndDrop((taskId, targetBoardId) => {
-    // 🔴 FIX 2: Wrapped arguments in an object so tasksSlice payload reads correctly
     moveTask({ taskId, targetBoardId }); 
     success('Task position updated!');
   });
@@ -210,10 +206,10 @@ function App() {
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     try {
-      await login({ username: usernameInput, password: passwordInput });
+      await login({ username: usernameInput, password: passwordInput, role: roleInput });
       success('Logged in successfully!');
     } catch (err) {
-      triggerError('Invalid user credentials.');
+      triggerError(err.message || 'Invalid user credentials.');
     }
   };
 
@@ -263,7 +259,6 @@ function App() {
         success('New task created!');
       }
       
-      // Reset inputs
       setTaskTitle('');
       setTaskDesc('');
       setTaskPriority('Medium');
@@ -275,10 +270,18 @@ function App() {
 
   const handleInviteSubmit = (e) => {
     e.preventDefault();
-    if (inviteName.trim() && inviteEmail.trim()) {
-      inviteUser({ name: inviteName, email: inviteEmail, role: 'User' });
+    if (inviteName.trim()) {
+      // Generate a fallback clean username from the provided name
+      const generatedUsername = inviteName.trim().toLowerCase().replace(/\s+/g, '');
+      
+      // Pass safe values to ensure hook updates correctly
+      inviteUser({ 
+        name: inviteName.trim(), 
+        username: generatedUsername, 
+        role: 'User' 
+      });
+
       setInviteName('');
-      setInviteEmail('');
       inviteModal.closeModal();
       success(`Invited ${inviteName} successfully!`);
     }
@@ -320,22 +323,29 @@ function App() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <label style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>USERNAME</label>
-              <input type="text" placeholder="e.g. admin" value={usernameInput} onChange={(e) => setUsernameInput(e.target.value)} required />
+              <input type="text" placeholder="" value={usernameInput} onChange={(e) => setUsernameInput(e.target.value)} required />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <label style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>PASSWORD</label>
-              <input type="password" placeholder="e.g. admin" value={passwordInput} onChange={(e) => setPasswordInput(e.target.value)} required />
+              <input type="password" placeholder="" value={passwordInput} onChange={(e) => setPasswordInput(e.target.value)} required />
+            </div>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>WORKSPACE ROLE (FOR NEW ACCOUNTS)</label>
+              <select value={roleInput} onChange={(e) => setRoleInput(e.target.value)} style={{ width: '100%', padding: '10px', background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-color)', color: 'white', borderRadius: '6px' }}>
+                <option value="User" style={{ background: '#222' }}> User</option>
+                <option value="Admin" style={{ background: '#222' }}>Admin</option>
+              </select>
             </div>
           </div>
 
           {authError && <p style={{ color: 'var(--error)', fontSize: '13px', marginBottom: '16px', textAlign: 'center' }}>{authError}</p>}
 
           <button type="submit" className="btn-primary" style={{ width: '100%', padding: '12px', borderRadius: '8px', fontSize: '15px' }}>
-            Access Workspace
+            Access 
           </button>
         </form>
 
-        {/* Dynamic notifications */}
         <div className="notifications-container">
           {notifications.map((n) => (
             <div key={n.id} className={`toast toast-${n.type}`}>
@@ -365,7 +375,7 @@ function App() {
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', padding: '0 8px' }}>
             {!sidebarCollapsed && <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '1px' }}>PROJECTS</span>}
-            <button onClick={projectModal.openModal} style={{ background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+            <button onClick={projectModal.openModal} style={{ background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', border: 'none' }}>
               <Plus size={16} />
             </button>
           </div>
@@ -380,7 +390,7 @@ function App() {
                     {!sidebarCollapsed && <span style={{ fontSize: '14px', whiteSpace: 'nowrap', fontWeight: isActive ? 600 : 400 }}>{p.name}</span>}
                   </div>
                   {!sidebarCollapsed && (
-                    <button style={{ background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); deleteProject(p.id); }}>
+                    <button style={{ background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', border: 'none' }} onClick={(e) => { e.stopPropagation(); deleteProject(p.id); }}>
                       <Trash2 size={13} />
                     </button>
                   )}
@@ -410,7 +420,7 @@ function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '24px', padding: '6px 14px', border: '1px solid var(--border-color)' }}>
-                <span style={{ fontSize: '13px', fontWeight: 500 }}>{user?.username}</span>
+                <span style={{ fontSize: '13px', fontWeight: 500 }}>{user?.username} ({user?.role})</span>
               </div>
             </div>
             
@@ -430,13 +440,11 @@ function App() {
         {currentProject && (
           <section style={{ padding: '20px 32px 10px', display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-color)' }}>
             
-            {/* Search inputs */}
             <div style={{ position: 'relative', flex: 1, maxWidth: '320px' }}>
               <Search size={16} style={{ position: 'absolute', left: '12px', top: '12px', color: 'var(--text-muted)' }} />
               <input type="text" placeholder="Search tasks..." value={searchKeyword} onChange={(e) => setSearchKeyword(e.target.value)} style={{ paddingLeft: '36px', width: '100%' }} />
             </div>
 
-            {/* Filter controls */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Tag size={14} style={{ color: 'var(--text-muted)' }} />
@@ -524,14 +532,19 @@ function App() {
         </div>
       )}
 
-      {/* Invite Team Member Modal */}
+      {/* Invite Team Member Modal (Name Only) */}
       {inviteModal.isOpen && (
         <div className="modal-overlay" onClick={inviteModal.closeModal}>
           <form className="modal-content" onClick={(e) => e.stopPropagation()} onSubmit={handleInviteSubmit}>
             <h3 style={{ fontSize: '18px', fontWeight: 600, marginBottom: '18px' }}>Invite Team Member</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
-              <input type="text" placeholder="Full name" value={inviteName} onChange={(e) => setInviteName(e.target.value)} required />
-              <input type="email" placeholder="Email address" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} required />
+              <input 
+                type="text" 
+                placeholder="Full name" 
+                value={inviteName} 
+                onChange={(e) => setInviteName(e.target.value)} 
+                required 
+              />
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
               <button type="button" className="btn-secondary" onClick={inviteModal.closeModal}>Cancel</button>
